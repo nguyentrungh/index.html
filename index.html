@@ -1,0 +1,751 @@
+
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>MINI GAME 20-10 — Tặng mẹ</title>
+<style>
+  :root{
+    --bg:#cde8ff;
+    --top-h:140px; /* vùng hiển thị chữ */
+    --hud-h:72px;
+    --canvas-bg: linear-gradient(#cde8ff,#eaf7ff);
+  }
+  html,body{
+    height:100%;
+    margin:0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    -webkit-tap-highlight-color: transparent;
+    background:var(--bg);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  #frame{
+    width:390px; /* target iPhone XS width */
+    height:812px; /* target iPhone XS height */
+    border-radius:20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    overflow:hidden;
+    background:var(--canvas-bg);
+    position:relative;
+  }
+  /* opening screen */
+  #splash{
+    position:absolute;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    background:linear-gradient(rgba(255,255,255,0.2), rgba(255,255,255,0.05));
+    z-index:30;
+    padding:20px;
+    text-align:center;
+  }
+  #splash h1{
+    margin:0;
+    font-size:28px;
+    letter-spacing:2px;
+  }
+  #splash p{ margin:8px 0 18px; color:#333; }
+  .btn{
+    background:#ffb86b;
+    color:#3b2a00;
+    border:none;
+    padding:12px 18px;
+    border-radius:10px;
+    font-weight:600;
+    font-size:16px;
+    box-shadow:0 6px 0 rgba(0,0,0,0.08);
+  }
+  #topBar{
+    height:var(--top-h);
+    padding:12px;
+    box-sizing:border-box;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:6px;
+  }
+  #wordWrap{
+    display:flex;
+    gap:10px;
+    align-items:center;
+    font-weight:800;
+    font-size:34px;
+    color:#fff;
+    text-shadow:0 2px 4px rgba(0,0,0,0.2);
+  }
+  .charBox{
+    width:64px;
+    height:64px;
+    border-radius:8px;
+    background:rgba(255,255,255,0.12);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:#ffeaa7;
+    font-size:28px;
+    transform:scale(0.9);
+    transition: all .4s ease;
+    box-shadow: inset 0 -6px 0 rgba(0,0,0,0.08);
+  }
+  .charBox.on{
+    background: linear-gradient(90deg,#ffd86b,#ffb86b);
+    transform:scale(1.05);
+    box-shadow: 0 8px 20px rgba(255,180,60,0.25);
+  }
+  #gameArea{
+    height: calc(100% - var(--top-h) - var(--hud-h));
+    position:relative;
+    overflow:hidden;
+  }
+  canvas{ display:block; width:100%; height:100%; }
+  #hud{
+    height:var(--hud-h);
+    padding:10px 12px;
+    box-sizing:border-box;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+  }
+  #count{
+    font-weight:700;
+    color:#333;
+    font-size:16px;
+  }
+  #overlay{
+    position:absolute;
+    left:0;right:0;top:0;bottom:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:40;
+    pointer-events:none;
+  }
+  #losePanel{
+    pointer-events:auto;
+    display:none;
+    width:86%;
+    background:rgba(255,255,255,0.97);
+    border-radius:14px;
+    text-align:center;
+    padding:18px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.12);
+  }
+  #losePanel.show{ display:block; }
+  #losePanel h2{ margin:0 0 8px; font-size:20px; color:#c0392b; }
+  #losePanel p{ margin:0 0 12px; color:#333; }
+  #losePanel .btnSmall{
+    background:#7bd389; color:#063; border:none; padding:10px 14px; border-radius:10px; font-weight:700;
+  }
+  #finishBanner{
+    position:absolute;
+    left:6%;
+    right:6%;
+    top:18%;
+    display:none;
+    pointer-events:none;
+    z-index:45;
+    text-align:center;
+  }
+  #finishBanner.show{ display:block; }
+  #finishBanner .card{
+    background:linear-gradient(180deg,#fff6e6,#fff1d9);
+    padding:18px;
+    border-radius:14px;
+    box-shadow:0 14px 30px rgba(0,0,0,0.12);
+  }
+  #finishBanner h2{ margin:0; color:#b04b2c; }
+  small{ color:#555; display:block; margin-top:6px; }
+  /* small helper */
+  .muted{ color:#666; font-size:13px; }
+  @media (max-width:420px){
+    #frame{ transform:scale(0.98); }
+  }
+</style>
+</head>
+<body>
+<div id="frame" role="application" aria-label="Mini Game 20-10 tặng mẹ">
+  <div id="splash" aria-hidden="false">
+    <h1>MINI GAME 20-10</h1>
+    <p>Tặng mẹ yêu 💖<br><span class="muted">Chạm để bắt đầu — hướng dẫn ngắn sẽ hiện lúc vào game</span></p>
+    <button id="startBtn" class="btn">Bắt đầu</button>
+  </div>
+
+  <div id="topBar" aria-hidden="true">
+    <div id="wordWrap">
+      <div class="charBox" id="c1">2</div>
+      <div class="charBox" id="c2">0</div>
+      <div class="charBox" id="c3">-</div>
+      <div class="charBox" id="c4">1</div>
+      <div class="charBox" id="c5">0</div>
+    </div>
+    <div class="muted" style="font-size:12px;margin-top:6px;">Thu đủ 8 hộp quà để ghép đủ 20-10</div>
+  </div>
+
+  <div id="gameArea">
+    <canvas id="gameCanvas" width="390" height="600"></canvas>
+    <div id="overlay">
+      <div id="losePanel">
+        <h2>😵 Thua rồi!</h2>
+        <p>Rớt bom rồi — nhưng đừng lo, số quà mẹ đã thu vẫn giữ được.</p>
+        <button id="retryBtn" class="btnSmall">Chơi lại</button>
+      </div>
+      <div id="finishBanner">
+        <div class="card">
+          <h2>🎉 Chúc mẹ 20-10 vui vẻ 💖</h2>
+          <small>Con tặng mẹ món quà nhỏ này. Thương mẹ nhiều!</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="hud">
+    <div id="count">Quà: <span id="giftCount">0</span>/8</div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <div class="muted" style="font-size:13px;">Chạm: vịt nhảy</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*
+  MINI GAME 20-10
+  - Copy this whole file to index.html
+  - Host on GH Pages / Netlify / Vercel
+  Behavior summary:
+  - Tap to make the duck jump.
+  - Avoid bombs, collect gift boxes (8 total to finish).
+  - On bomb hit: show lose panel, keep collected gifts (stored in memory only while tab open).
+  - On reload: collected gifts reset (per spec).
+  - Uses WebAudio for soft piano loop.
+*/
+
+(function(){
+  // canvas and sizing
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d', { alpha: true });
+  const frame = document.getElementById('frame');
+  const splash = document.getElementById('splash');
+  const startBtn = document.getElementById('startBtn');
+  const losePanel = document.getElementById('losePanel');
+  const retryBtn = document.getElementById('retryBtn');
+  const giftCountEl = document.getElementById('giftCount');
+  const charBoxes = [...document.querySelectorAll('.charBox')];
+  const finishBanner = document.getElementById('finishBanner');
+
+  // game constants
+  let W = canvas.width;   //390
+  let H = canvas.height;  // ~600 region
+  let topH = 140;
+  let hudH = 72;
+  // duck physics
+  const GRAVITY = 0.5;
+  const JUMP = -9;
+  // Entities
+  let duck, bombs = [], gifts = [], particles = [];
+  let spawnTimer = 0;
+  let spawnInterval = 1000; //ms
+  let lastTs = 0;
+  let running = false;
+  let gameOver = false;
+  let giftCount = 0;
+  let storedGiftCount = 0; // keep while session, reset on reload
+  let audioCtx, masterGain, pianoOsc;
+
+  // responsive scale for device pixel ratio
+  function fitCanvas(){
+    // canvas CSS already 100% width/height of container
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.round(rect.width);
+    canvas.height = Math.round(rect.height);
+    W = canvas.width;
+    H = canvas.height;
+  }
+  fitCanvas();
+  window.addEventListener('resize', fitCanvas);
+
+  // simple duck draw (as sprite)
+  function drawDuck(x,y,frameIdx){
+    // draw a cute duck with canvas
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(1,1);
+    // body
+    ctx.beginPath();
+    ctx.ellipse(0,0,28,20,0,0,Math.PI*2);
+    ctx.fillStyle='#ffd34d';
+    ctx.fill();
+    ctx.strokeStyle='#e6b13b';
+    ctx.stroke();
+    // wing
+    ctx.beginPath();
+    ctx.ellipse(-4,0,10,6,0,0,Math.PI*2);
+    ctx.fillStyle='#ffcf66';
+    ctx.fill();
+    // eye
+    ctx.beginPath();
+    ctx.fillStyle='#222';
+    ctx.arc(6,-6,3,0,Math.PI*2);
+    ctx.fill();
+    // beak
+    ctx.beginPath();
+    ctx.moveTo(18,1);
+    ctx.lineTo(26,4);
+    ctx.lineTo(18,7);
+    ctx.closePath();
+    ctx.fillStyle='#ff8b2d';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // entity constructors
+  function createDuck(){
+    return {
+      x: Math.round(W*0.25),
+      y: Math.round(H*0.5),
+      vy:0,
+      w:56,
+      h:40,
+      frame:0,
+      tick:0
+    };
+  }
+  function spawnBomb(){
+    // spawn moving left
+    const laneY = Math.random()* (H*0.7) + H*0.1;
+    const size = 28 + Math.random()*18;
+    bombs.push({
+      x: W + size,
+      y: laneY,
+      vx: -(2.2 + Math.random()*2.2),
+      size: size,
+      rot: Math.random()*Math.PI*2
+    });
+  }
+  function spawnGift(){
+    const laneY = Math.random()* (H*0.6) + H*0.12;
+    gifts.push({
+      x: W + 30,
+      y: laneY,
+      vx: -(1.6 + Math.random()*1.6),
+      size: 28
+    });
+  }
+
+  // collisions
+  function intersects(a,b){
+    return !(a.x + a.w/2 < b.x - b.size/2 ||
+             a.x - a.w/2 > b.x + b.size/2 ||
+             a.y + a.h/2 < b.y - b.size/2 ||
+             a.y - a.h/2 > b.y + b.size/2);
+  }
+
+  // utils
+  function randInt(a,b){ return Math.floor(a + Math.random()*(b-a+1)); }
+
+  // audio: gentle piano-like loop via simple oscillators
+  function initAudio(){
+    try{
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.06; // very soft
+      masterGain.connect(audioCtx.destination);
+
+      // simple auto-playing loop of a calm melody
+      let notes = [440, 523.25, 659.25, 587.33, 523.25]; // A4 C5 E5 D5 C5
+      let t0 = audioCtx.currentTime + 0.2;
+      for(let i=0;i<notes.length;i++){
+        let o = audioCtx.createOscillator();
+        let g = audioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.value = notes[i];
+        g.gain.value = 0;
+        o.connect(g); g.connect(masterGain);
+        let start = t0 + i*0.7;
+        g.gain.linearRampToValueAtTime(0, start);
+        g.gain.linearRampToValueAtTime(0.06, start + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + 0.6);
+        o.start(start);
+        o.stop(start + 1.0);
+      }
+      // loop scheduling
+      setInterval(()=>{
+        let base = audioCtx.currentTime + 0.2;
+        for(let i=0;i<notes.length;i++){
+          let o = audioCtx.createOscillator();
+          let g = audioCtx.createGain();
+          o.type='sine'; o.frequency.value = notes[i];
+          o.connect(g); g.connect(masterGain);
+          let s = base + i*0.7;
+          g.gain.setValueAtTime(0, s);
+          g.gain.linearRampToValueAtTime(0.06, s+0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, s+0.8);
+          o.start(s); o.stop(s + 1.1);
+        }
+      }, 3500);
+    }catch(e){
+      // no audio
+      console.warn('Audio init failed', e);
+    }
+  }
+
+  // UI helpers
+  function updateHUD(){
+    giftCountEl.textContent = giftCount;
+    // light boxes: we have 5 boxes but need 8 gifts; map 8 gifts to these 5 boxes visually progressive
+    // simpler: each 2 gifts light one char, except - is one char -> We'll map gifts to lighting sequence:
+    // Lighting order indexes (1..5): [2,0,-,1,0] we'll light fractionally based on giftCount
+    // For simplicity: light chars when giftCount >= thresholds:
+    const thresholds = [2,4,5,6,8]; // example thresholds
+    charBoxes.forEach((el,i)=>{
+      if(giftCount >= thresholds[i]) el.classList.add('on'); else el.classList.remove('on');
+    });
+  }
+
+  function showLose(){
+    gameOver = true;
+    losePanel.classList.add('show');
+    document.getElementById('splash').style.pointerEvents = 'none';
+  }
+  function hideLose(){
+    losePanel.classList.remove('show');
+    gameOver = false;
+  }
+
+  function showFinish(){
+    finishBanner.classList.add('show');
+    // small celebratory particles
+    for(let i=0;i<60;i++){
+      particles.push({
+        x: W*0.5 + (Math.random()-0.5)*120,
+        y: H*0.45 + (Math.random()-0.5)*40,
+        vx: (Math.random()-0.5)*2,
+        vy: - (1 + Math.random()*3),
+        life: 80 + Math.random()*40,
+        size: 4 + Math.random()*6,
+        color: ['#ffd86b','#ffb86b','#ff6b6b','#7bd389'][Math.floor(Math.random()*4)]
+      });
+    }
+    // gentle audio flourish
+    if(audioCtx) {
+      let o = audioCtx.createOscillator();
+      let g = audioCtx.createGain();
+      o.type='triangle';
+      o.frequency.value = 660;
+      g.gain.value = 0;
+      o.connect(g); g.connect(masterGain);
+      let s = audioCtx.currentTime + 0.05;
+      g.gain.linearRampToValueAtTime(0.08, s + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, s + 1.2);
+      o.start(s); o.stop(s + 1.3);
+    }
+  }
+
+  // main loop
+  function resetGame(fullReset=false){
+    duck = createDuck();
+    bombs = [];
+    gifts = [];
+    particles = [];
+    spawnTimer = 0;
+    gameOver = false;
+    hideLose();
+    finishBanner.classList.remove('show');
+    if(fullReset){
+      giftCount = 0;
+      sessionStorage.removeItem('giftCount_temp'); // not used but keep clear
+    }
+    storedGiftCount = giftCount; // saved as session value
+    updateHUD();
+  }
+
+  function startGame(){
+    splash.style.display = 'none';
+    document.getElementById('topBar').setAttribute('aria-hidden','false');
+    running = true;
+    lastTs = performance.now();
+    initAudio();
+    resetGame(false);
+    requestAnimationFrame(loop);
+  }
+
+  // event handlers
+  function onTap(){
+    if(!running) return;
+    if(gameOver) return;
+    duck.vy = JUMP;
+    // audio pluck
+    if(audioCtx){
+      let o = audioCtx.createOscillator();
+      let g = audioCtx.createGain();
+      o.type='sine';
+      o.frequency.value = 880;
+      g.gain.value = 0.0001;
+      o.connect(g); g.connect(masterGain);
+      let s = audioCtx.currentTime;
+      g.gain.linearRampToValueAtTime(0.04, s+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, s+0.25);
+      o.start(s); o.stop(s+0.3);
+    }
+  }
+  // touch and click
+  canvas.addEventListener('touchstart', (e)=>{ e.preventDefault(); onTap(); }, {passive:false});
+  canvas.addEventListener('mousedown',(e)=>{ e.preventDefault(); onTap(); });
+
+  startBtn.addEventListener('click', (e)=>{
+    startGame();
+  });
+
+  retryBtn.addEventListener('click', ()=>{
+    // Play again but keep giftCount
+    hideLose();
+    // re-create entities, but keep giftCount
+    duck = createDuck();
+    bombs = []; gifts = []; particles=[];
+    gameOver=false;
+    lastTs = performance.now();
+    requestAnimationFrame(loop);
+  });
+
+  // spawn choreography: bombs and gifts randomly
+  function maybeSpawn(dt){
+    spawnTimer += dt;
+    if(spawnTimer > 700 + Math.random()*800){
+      // random spawn choose gift or bomb more likely bomb
+      if(Math.random() < 0.45) spawnGift();
+      else spawnBomb();
+      spawnTimer = 0;
+    }
+  }
+
+  // game loop
+  function loop(ts){
+    if(!running) return;
+    const dt = Math.min(40, ts - lastTs);
+    lastTs = ts;
+    // update
+    if(!gameOver){
+      // physics
+      duck.vy += GRAVITY;
+      duck.y += duck.vy;
+      duck.tick++;
+      if(duck.y > H - 60) { duck.y = H - 60; duck.vy = 0; }
+      if(duck.y < 32) { duck.y = 32; duck.vy = 0; }
+
+      // spawn
+      maybeSpawn(dt);
+
+      // update bombs
+      for(let i=bombs.length-1;i>=0;i--){
+        const b = bombs[i];
+        b.x += b.vx;
+        b.rot += 0.05;
+        if(b.x < -80) bombs.splice(i,1);
+        else {
+          // collision
+          if(intersects({x:duck.x,y:duck.y,w:duck.w,h:duck.h}, b)){
+            // hit bomb => lose
+            showLose();
+            // small pop sound
+            if(audioCtx){
+              let o = audioCtx.createOscillator(), g=audioCtx.createGain();
+              o.type='square'; o.frequency.value = 150;
+              o.connect(g); g.connect(masterGain);
+              g.gain.setValueAtTime(0.06, audioCtx.currentTime);
+              g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.6);
+              o.start(); o.stop(audioCtx.currentTime + 0.6);
+            }
+            break;
+          }
+        }
+      }
+
+      // update gifts
+      for(let i=gifts.length-1;i>=0;i--){
+        const g = gifts[i];
+        g.x += g.vx;
+        if(g.x < -80) gifts.splice(i,1);
+        else {
+          if(intersects({x:duck.x,y:duck.y,w:duck.w,h:duck.h}, g)){
+            // collect gift
+            gifts.splice(i,1);
+            giftCount = Math.min(8, giftCount + 1);
+            updateHUD();
+            // sparkle particles
+            for(let p=0;p<14;p++){
+              particles.push({
+                x: duck.x + (Math.random()-0.5)*40,
+                y: duck.y + (Math.random()-0.5)*24,
+                vx: (Math.random()-0.5)*2,
+                vy: - (1 + Math.random()*2),
+                life: 40 + Math.random()*40,
+                size: 3 + Math.random()*4,
+                color: ['#ffd86b','#ffb86b','#ff6b6b'][Math.floor(Math.random()*3)]
+              });
+            }
+            // ding sound
+            if(audioCtx){
+              let o = audioCtx.createOscillator(), g = audioCtx.createGain();
+              o.type='triangle'; o.frequency.value = 720;
+              g.gain.value = 0.0001;
+              o.connect(g); g.connect(masterGain);
+              let s = audioCtx.currentTime;
+              g.gain.linearRampToValueAtTime(0.07, s+0.02);
+              g.gain.exponentialRampToValueAtTime(0.0001, s+0.6);
+              o.start(s); o.stop(s+0.8);
+            }
+            // if complete
+            if(giftCount >= 8){
+              showFinish();
+            }
+          }
+        }
+      }
+    }
+
+    // update particles
+    for(let i=particles.length-1;i>=0;i--){
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.08;
+      p.life--;
+      if(p.life <= 0) particles.splice(i,1);
+    }
+
+    // render
+    ctx.clearRect(0,0,W,H);
+    // background sky gradient
+    let g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#cde8ff');
+    g.addColorStop(1,'#eaf7ff');
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,W,H);
+
+    // slow clouds (decor)
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    for(let i=0;i<3;i++){
+      let cx = (ts*0.02 + i*220) % (W + 140) - 80;
+      ctx.beginPath();
+      ctx.ellipse(cx, 60 + i*18, 56, 24, 0, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    // draw gifts (boxes)
+    for(let i=0;i<gifts.length;i++){
+      const it = gifts[i];
+      drawGift(it.x, it.y, it.size);
+    }
+    // draw bombs
+    for(let i=0;i<bombs.length;i++){
+      const b = bombs[i];
+      drawBomb(b.x,b.y,b.size,b.rot);
+    }
+
+    // duck
+    drawDuck(duck.x, duck.y, Math.floor(duck.tick/6)%2);
+
+    // particles
+    for(let i=0;i<particles.length;i++){
+      const p=particles[i];
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.globalAlpha = Math.max(0, p.life / 80);
+      ctx.ellipse(p.x, p.y, p.size, p.size, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // ground faint
+    ctx.fillStyle = 'rgba(0,0,0,0.04)';
+    ctx.fillRect(0, H-20, W, 20);
+
+    lastTs = ts;
+    if(!gameOver) requestAnimationFrame(loop);
+  }
+
+  // drawing helper shapes
+  function drawBomb(x,y,size,rot){
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(rot);
+    // body
+    ctx.beginPath();
+    ctx.fillStyle='#333';
+    ctx.arc(0,0,size/2,0,Math.PI*2);
+    ctx.fill();
+    // fuse
+    ctx.strokeStyle='#ff6b6b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(size*0.32, -size*0.4);
+    ctx.lineTo(size*0.75, -size*0.9);
+    ctx.stroke();
+    // spark
+    ctx.beginPath();
+    ctx.fillStyle='#ffcf66';
+    ctx.arc(size*0.8, -size*0.95, 4, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+  function drawGift(x,y,size){
+    ctx.save();
+    ctx.translate(x,y);
+    // box
+    ctx.fillStyle = '#ffd86b';
+    roundRect(ctx, -size/2, -size/2, size, size, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#e6b13b';
+    ctx.stroke();
+    // ribbon vertical
+    ctx.fillStyle = '#ff6b6b';
+    ctx.fillRect(-size*0.06, -size/2, size*0.12, size);
+    // ribbon horizontal
+    ctx.fillRect(-size/2, -size*0.06, size, size*0.12);
+    // bow
+    ctx.beginPath();
+    ctx.moveTo(0,-size*0.18);
+    ctx.quadraticCurveTo(-size*0.18, -size*0.3, -size*0.32, -size*0.14);
+    ctx.quadraticCurveTo(-size*0.08, -size*0.06, 0,-size*0.12);
+    ctx.fillStyle='#ff8b8b';
+    ctx.fill();
+    ctx.restore();
+  }
+  function roundRect(ctx,x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  // start-up UI
+  // show initial instructions overlay briefly on first start
+  // Start button triggered startGame which hides splash
+
+  // initialize session giftCount (we keep ephemeral session memory only)
+  giftCount = 0;
+  updateHUD();
+
+  // accessibility: allow keyboard space to flap (useful for demo)
+  window.addEventListener('keydown', (e)=>{ if(e.code==='Space'){ onTap(); e.preventDefault(); }});
+
+  // deploy note: ensure tap to resume audio context on iOS (startGame triggers)
+  // Done.
+
+  // final: show helpful hint at first start
+  // nothing else
+
+  // done
+})();
+</script>
+</body>
+</html>
